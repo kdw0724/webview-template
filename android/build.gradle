@@ -6,7 +6,24 @@ def appVersion = json('version.json').version as String
 def (owner, repo) = (System.getenv('GITHUB_REPOSITORY') ?: 'local/app').split('/')
 def segment = { String s -> s.toLowerCase().replaceAll('[^a-z0-9]', '_').replaceAll('^(?=[^a-z])', 'a') }
 def userSite = repo.equalsIgnoreCase("${owner}.github.io")
+// config.json의 url: 비움 = GitHub Pages, https://... = 외부 서버, file:///android_asset/index.html = APK 내장
 def appUrl = cfg.url ?: "https://${owner.toLowerCase()}.github.io/" + (userSite ? '' : "$repo/")
+def localMode = appUrl.startsWith('file:///android_asset/')
+
+// 저장소의 웹 파일을 모아 버전을 새긴다 (Pages 배포와 APK 내장에 함께 사용)
+tasks.register('webAssets', Sync) {
+    from('..') {
+        exclude 'android', '.*', '*.apk', '**/*.md', 'secrets.json'
+        filteringCharset = 'UTF-8'
+        filesMatching('index.html') {
+            filter { String line ->
+                line.replaceAll(/data-version="[^"]*"/, "data-version=\"$appVersion\"".toString())
+                    .replaceAll(/\?v=[^"]*/, "?v=$appVersion".toString())
+            }
+        }
+    }
+    into 'build/site'
+}
 
 android {
     namespace 'app.webview'
@@ -15,10 +32,13 @@ android {
         applicationId cfg.appId ?: "com.${segment(owner)}.${segment(repo)}"
         minSdk 26
         targetSdk 35
-        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionCode((System.currentTimeMillis() / 60000) as int)
         versionName appVersion
         manifestPlaceholders = [appName: cfg.appName ?: repo]
         buildConfigField 'String', 'URL', groovy.json.JsonOutput.toJson(appUrl)
+    }
+    if (localMode) {
+        sourceSets.main.assets.srcDirs = ['build/site']
     }
     buildFeatures { buildConfig true }
     signingConfigs {
@@ -43,3 +63,5 @@ android {
     }
     lint { checkReleaseBuilds false }
 }
+
+preBuild.dependsOn 'webAssets'

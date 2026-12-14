@@ -5,3 +5,12 @@
 4. 기존 우측 상단 컨트롤 바, 설정 모달, 뒤로가기 제어, 만능 권한 코드는 명시적 요청 없이는 절대 건드리지 말 것.
 5. 기능이나 디자인 수정 커밋 시 version.json의 버전 숫자를 자동으로 +0.1 올려서 함께 커밋할 것.
 6. 앞으로 모든 UI는 style.css의 Charm 테마(따뜻한 배경, 실선 없는 부드러운 카드 그림자, 20px 둥근 모서리)를 따를 것.
+
+# 새 앱 복제 규칙 (이 템플릿으로 새 저장소를 만들 때마다 적용)
+1. 새 저장소에 원본과 동일한 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` 시크릿을 설정할 것. GitHub 시크릿은 다시 읽을 수 없으므로 원본에서 복사하지 말고 `gh secret set 이름 --repo 소유자/저장소`로 값을 다시 입력하며, 값은 파일·커밋·로그·채팅에 남기지 말 것.
+2. 새 저장소의 Settings → Pages → Source를 GitHub Actions로 설정할 것.
+3. 새 프로젝트 목적에 맞게 교체할 것:
+   - 앱 이름·패키지명·웹뷰 주소: `config.json`의 `appName`, `appId`, `url` (`url`은 비움 = GitHub Pages, `https://...` = 외부 서버, `file:///android_asset/index.html` = APK 내장)
+   - 아이콘: `android/src/main/res/drawable/ic_fg.xml`, `ic_bg.xml`
+   - 웹 에셋: `index.html`, `style.css`, `app.js` (저장소 최상단에 추가한 파일은 자동 포함)
+4. 푸시 후 GitHub Actions의 Build가 성공하고 텔레그램으로 APK와 Pages 링크가 전송되었는지 최종 확인할 것. 시크릿 설정 전에 실행된 빌드는 전송을 건너뛰므로 Build를 다시 실행할 것.

@@ -1,0 +1,88 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.9
+
+      - name: APK 빌드
+        id: apk
+        run: |
+          gradle -p android assembleRelease --no-daemon
+          mv android/build/outputs/apk/release/*.apk app.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app.apk
+          echo "version=$(jq -er .version version.json)" >> "$GITHUB_OUTPUT"
+          echo "size=$(du -h --apparent-size app.apk | cut -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: APK 릴리스 업로드
+        run: |
+          gh release view apk > /dev/null 2>&1 || gh release create apk --title APK --notes ""
+          gh release upload apk app.apk --clobber
+
+      - name: Pages 활성화 확인
+        id: pages
+        run: |
+          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> /dev/null || true)
+          if [ "$type" = workflow ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::Settings → Pages → Source를 GitHub Actions로 설정하면 웹이 배포됩니다"; fi
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: android/build/site
+      - id: deploy
+        if: steps.pages.outputs.enabled == 'true'
+        uses: actions/deploy-pages@v4
+
+      - name: 텔레그램 전송
+        if: ${{ !cancelled() }}
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB: ${{ job.status }}
+          APK: ${{ steps.apk.outcome }}
+          VERSION: ${{ steps.apk.outputs.version }}
+          SIZE: ${{ steps.apk.outputs.size }}
+          PAGES: ${{ steps.pages.outputs.enabled }}
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          COMMIT: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$CHAT_ID" ]; then
+            echo "::warning::텔레그램 시크릿이 없어 전송을 건너뜁니다"; exit 0
+          fi
+          name=${GITHUB_REPOSITORY#*/}
+          [ "$JOB" = success ] && title="✅ $name v$VERSION 빌드 성공 ($SIZE)" || title="❌ $name 빌드 실패"
+          if [ "$PAGES" = true ]; then web=${PAGE_URL:-배포 실패}
+          elif [ "$APK" = success ]; then web="Pages 비활성화"; else web="배포 안 함"; fi
+          text=$(printf '%s\n커밋: %s %s\n웹: %s\n로그: %s' "$title" "${GITHUB_SHA:0:7}" \
+            "$(head -n1 <<< "$COMMIT" | cut -c1-100)" "$web" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          api="https://api.telegram.org/bot$TOKEN"
+          if [ "$APK" = success ]; then
+            res=$(curl -sS --retry 3 --form-string "chat_id=$CHAT_ID" --form-string "caption=$text" \
+              -F "document=@app.apk;filename=$name-v$VERSION.apk;type=application/vnd.android.package-archive" "$api/sendDocument")
+          else
+            res=$(curl -sS --retry 3 --form-string "chat_id=$CHAT_ID" --form-string "text=$text" "$api/sendMessage")
+          fi
+          jq -e .ok <<< "$res" > /dev/null || { echo "::error::텔레그램 전송 실패: $(jq -r .description <<< "$res")"; exit 1; }

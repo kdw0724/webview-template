@@ -36,6 +36,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -45,8 +46,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -56,6 +61,12 @@ import java.util.Set;
 public class MainActivity extends Activity {
     private static final int FILE_REQUEST = 1;
     private static final String CHANNEL = "default";
+    // 내장 에셋은 file:// 대신 https 가상 주소로 제공해 fetch, 카메라, 위치가 그대로 동작한다
+    private static final String ASSET_PREFIX = "file:///android_asset/";
+    private static final String ASSET_HOST = "appassets.androidplatform.net";
+    private static final boolean LOCAL = BuildConfig.URL.startsWith(ASSET_PREFIX);
+    private static final String START_URL = LOCAL
+            ? "https://" + ASSET_HOST + "/" + BuildConfig.URL.substring(ASSET_PREFIX.length()) : BuildConfig.URL;
 
     private final SparseArray<Runnable> pending = new SparseArray<>();
     private int nextRequest = 100;
@@ -101,7 +112,7 @@ public class MainActivity extends Activity {
         }
         setContentView(root);
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.URL);
+        if (state == null || web.restoreState(state) == null) web.loadUrl(START_URL);
     }
 
     private View offlineView() {
@@ -120,7 +131,7 @@ public class MainActivity extends Activity {
         retry.setText("재시도");
         retry.setOnClickListener(v -> {
             failed = false;
-            if (web.getUrl() == null) web.loadUrl(BuildConfig.URL);
+            if (web.getUrl() == null) web.loadUrl(START_URL);
             else web.reload();
         });
         box.addView(text);
@@ -198,7 +209,7 @@ public class MainActivity extends Activity {
     }
 
     private static boolean isAppOrigin(Uri uri) {
-        Uri app = Uri.parse(BuildConfig.URL);
+        Uri app = Uri.parse(START_URL);
         return app.getScheme().equals(uri.getScheme()) && app.getHost().equalsIgnoreCase(uri.getHost());
     }
 
@@ -287,7 +298,7 @@ public class MainActivity extends Activity {
 
     private void download(String url, String agent, String disposition, String mime) {
         if (!URLUtil.isNetworkUrl(url)) {
-            toast("이 파일은 saveFile()로 저장하세요");
+            saveFromPage(url, URLUtil.guessFileName(url, disposition, mime));
             return;
         }
         withStorage(() -> {
@@ -306,6 +317,15 @@ public class MainActivity extends Activity {
                 toast("다운로드할 수 없습니다");
             }
         });
+    }
+
+    /** blob:, data: 주소는 DownloadManager가 받지 못하므로 페이지에서 읽어 saveFile로 넘긴다. */
+    private void saveFromPage(String url, String name) {
+        web.evaluateJavascript("fetch(" + JSONObject.quote(url) + ").then(r=>r.blob()).then(b=>{"
+                + "const f=new FileReader();"
+                + "f.onload=()=>Android.saveFile(" + JSONObject.quote(name) + ","
+                + "b.type||'application/octet-stream',f.result.slice(f.result.indexOf(',')+1));"
+                + "f.readAsDataURL(b)})", null);
     }
 
     private void writeDownload(String name, String mime, byte[] bytes) {
@@ -349,6 +369,29 @@ public class MainActivity extends Activity {
                 toast("링크를 열 수 있는 앱이 없습니다");
             }
             return true;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            return LOCAL && ASSET_HOST.equals(uri.getHost()) ? openAsset(uri.getPath()) : null;
+        }
+
+        private WebResourceResponse openAsset(String path) {
+            String file = path == null ? "" : path.substring(Math.min(1, path.length()));
+            if (file.isEmpty() || file.endsWith("/")) file += "index.html";
+            String ext = file.substring(file.lastIndexOf('.') + 1).toLowerCase();
+            String mime = ext.equals("js") || ext.equals("mjs") ? "text/javascript"
+                    : ext.equals("json") ? "application/json"
+                    : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (mime == null) mime = "application/octet-stream";
+            boolean text = mime.startsWith("text/") || ext.equals("json") || ext.equals("svg");
+            try {
+                return new WebResourceResponse(mime, text ? "utf-8" : null, getAssets().open(file));
+            } catch (IOException e) {
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null,
+                        new ByteArrayInputStream(new byte[0]));
+            }
         }
 
         @Override
