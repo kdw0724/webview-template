@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+def json = { new groovy.json.JsonSlurper().parse(file("../$it"), 'UTF-8') }
+def cfg = json('config.json')
+def appVersion = json('version.json').version as String
+def (owner, repo) = (System.getenv('GITHUB_REPOSITORY') ?: 'local/app').split('/')
+def segment = { String s -> s.toLowerCase().replaceAll('[^a-z0-9]', '_').replaceAll('^(?=[^a-z])', 'a') }
+def userSite = repo.equalsIgnoreCase("${owner}.github.io")
+def appUrl = cfg.url ?: "https://${owner.toLowerCase()}.github.io/" + (userSite ? '' : "$repo/")
+
+android {
+    namespace 'app.webview'
+    compileSdk 35
+    defaultConfig {
+        applicationId cfg.appId ?: "com.${segment(owner)}.${segment(repo)}"
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName appVersion
+        manifestPlaceholders = [appName: cfg.appName ?: repo]
+        buildConfigField 'String', 'URL', groovy.json.JsonOutput.toJson(appUrl)
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds false }
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko" data-version="1.0">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>App</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=1.0">
+</head>
+<body>
+<nav id="bar" aria-label="앱 제어">
+  <button id="btnUpdate" title="업데이트 확인" aria-label="업데이트 확인">v1.0 🔄</button>
+  <button id="btnWake" title="화면 꺼짐 방지" aria-label="화면 꺼짐 방지" aria-pressed="false">☀️</button>
+  <button id="btnSettings" title="설정" aria-label="설정">⚙️</button>
+  <button id="btnClose" title="종료" aria-label="종료">✕</button>
+</nav>
+
+<div id="offline" role="status" hidden>인터넷 연결이 끊겼습니다 <button id="btnRetry">재시도</button></div>
+
+<main id="app">
+  <h1 id="title">App</h1>
+</main>
+
+<div id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+  <div class="sheet">
+    <header><h2 id="settingsTitle">설정</h2><button id="btnSettingsClose" aria-label="설정 닫기">✕</button></header>
+
+    <section>
+      <h3>비공개 저장소 동기화</h3>
+      <label>저장소 주소<input id="repo" type="url" placeholder="https://github.com/owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Personal Access Token<input id="token" type="password" autocomplete="off"></label>
+      <button id="btnSync" class="primary">secrets.json 동기화</button>
+    </section>
+
+    <section>
+      <h3>암호키</h3>
+      <div id="secretList"></div>
+      <form id="secretForm">
+        <input id="secretName" aria-label="이름" placeholder="이름" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <input id="secretValue" type="password" aria-label="값" placeholder="값" autocomplete="off" required>
+        <button>추가</button>
+      </form>
+    </section>
+
+    <section>
+      <h3>백업</h3>
+      <p>내보낸 텍스트에는 토큰과 암호키가 그대로 들어 있습니다.</p>
+      <button id="btnExport">전체 복사 (내보내기)</button>
+      <textarea id="importText" rows="4" aria-label="백업 JSON" placeholder="백업 JSON 붙여넣기" spellcheck="false"></textarea>
+      <button id="btnImport">복구 (가져오기)</button>
+    </section>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js?v=1.0"></script>
+</body>
+</html>
