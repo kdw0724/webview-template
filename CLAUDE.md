@@ -7,7 +7,10 @@
 6. 앞으로 모든 UI는 style.css의 Charm 테마(따뜻한 배경, 실선 없는 부드러운 카드 그림자, 20px 둥근 모서리)를 따를 것.
 
 # 새 앱 복제 규칙 (이 템플릿으로 새 저장소를 만들 때마다 적용)
-1. 새 저장소에 원본과 동일한 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` 시크릿을 설정할 것. GitHub 시크릿은 다시 읽을 수 없으므로 원본에서 복사하지 말고 `gh secret set 이름 --repo 소유자/저장소`로 값을 다시 입력하며, 값은 파일·커밋·로그·채팅에 남기지 말 것.
+1. 새 저장소에 원본과 동일한 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` 시크릿을 등록할 것. 원본 저장소에서 읽으려 하지 말고(GitHub 시크릿은 다시 읽을 수 없음), 로컬 Windows 사용자 환경변수의 같은 이름 값을 아래 명령으로 등록할 것. 이 저장소는 공개이므로 실제 값은 이 파일·커밋·로그에 절대 적지 말 것.
+   ```powershell
+   foreach ($n in 'TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID') { gh secret set $n --repo 소유자/새저장소 --body ([Environment]::GetEnvironmentVariable($n,'User')) }
+   ```
 2. 새 저장소의 Settings → Pages → Source를 GitHub Actions로 설정할 것.
 3. 새 프로젝트 목적에 맞게 교체할 것:
    - 앱 이름·패키지명·웹뷰 주소: `config.json`의 `appName`, `appId`, `url` (`url`은 비움 = GitHub Pages, `https://...` = 외부 서버, `file:///android_asset/index.html` = APK 내장)
