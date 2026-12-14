@@ -177,7 +177,8 @@ async function checkUpdate(manual) {
     if (manual) toast('업데이트를 확인할 수 없습니다');
     return;
   }
-  if (latest === VERSION) {
+  // 원격 버전이 더 클 때만 갱신 (1.10 > 1.9)
+  if (!(latest.localeCompare(VERSION, 'en', { numeric: true }) > 0)) {
     if (manual) toast(`최신 버전입니다 (v${VERSION})`);
     return;
   }
