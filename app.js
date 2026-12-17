@@ -61,10 +61,25 @@ function applySettings(data) {
 try { applySettings(JSON.parse(localStorage.getItem(STORE)) || {}); } catch { /* 손상된 저장값은 무시 */ }
 // 도메인 공통 토큰(kdw_global_pat): 있으면 자동 로드, 앱 전용 키에만 있으면 공통 키로 복사
 const GLOBAL_PAT = 'kdw_global_pat';
+const PAT_RE = /(?:ghp_|github_pat_|gho_|ghu_|ghs_)[A-Za-z0-9_]{20,}/;
+const cleanToken = v => { const m = String(v || '').match(PAT_RE); return m ? m[0] : String(v || '').trim().replace(/^["']|["']$/g, ''); };
+// localStorage 전체에서 PAT(ghp_/github_pat_)를 자동 감지
+function detectToken() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const m = String(localStorage.getItem(localStorage.key(i)) || '').match(PAT_RE);
+      if (m) return m[0];
+    }
+  } catch { /* 무시 */ }
+  return '';
+}
 try {
-  const g = (localStorage.getItem(GLOBAL_PAT) || '').trim();
+  const g = cleanToken(localStorage.getItem(GLOBAL_PAT));
   if (g) settings.token = g;
-  else if (settings.token) localStorage.setItem(GLOBAL_PAT, settings.token);
+  else {
+    settings.token = cleanToken(settings.token) || detectToken();
+    if (settings.token) localStorage.setItem(GLOBAL_PAT, settings.token);
+  }
 } catch { /* 저장소 접근 불가 시 무시 */ }
 
 const saveSettings = () => {
@@ -104,6 +119,7 @@ function renderSettings() {
 async function syncSecrets() {
   const m = settings.repo.trim().match(/^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
   if (!m) throw new Error('저장소 주소를 확인하세요');
+  settings.token = cleanToken(settings.token) || detectToken();
   if (!settings.token) throw new Error('토큰을 입력하세요');
   const get = async (path, accept) => {
     let res;
@@ -120,7 +136,12 @@ async function syncSecrets() {
     }[res.status] || 'GitHub 오류 ' + res.status);
   };
   if (!(await get('', 'application/vnd.github+json')).private) throw new Error('공개 저장소는 사용할 수 없습니다');
-  const data = await get('/contents/secrets.json', 'application/vnd.github.raw+json');
+  const file = await get('/contents/secrets.json', 'application/vnd.github+json');
+  let data;
+  try {
+    const bin = atob(String(file.content || '').replace(/\s/g, ''));
+    data = JSON.parse(new TextDecoder('utf-8').decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+  } catch { throw new Error('secrets.json 형식이 올바르지 않습니다'); }
   if (!isObject(data)) throw new Error('secrets.json은 JSON 객체여야 합니다');
   Object.assign(settings.secrets, data);
   saveSettings();
@@ -130,14 +151,16 @@ async function syncSecrets() {
 }
 
 $('repo').oninput = e => { settings.repo = e.target.value.trim(); saveSettings(); };
-$('token').oninput = e => { settings.token = e.target.value.trim(); saveSettings(); };
-$('syncForm').onsubmit = async e => {
-  e.preventDefault();
+$('token').oninput = e => { settings.token = cleanToken(e.target.value); saveSettings(); };
+async function runSync() {
   $('btnSync').disabled = true;
   try { toast(`${await syncSecrets()}개 항목을 동기화했습니다`); }
   catch (err) { toast(err.message); }
   finally { $('btnSync').disabled = false; }
-};
+}
+$('syncForm').onsubmit = e => { e.preventDefault(); runSync(); };
+$('btnSync').type = 'button';
+$('btnSync').onclick = e => { e.preventDefault(); runSync(); };
 $('secretForm').onsubmit = e => {
   e.preventDefault();
   settings.secrets[$('secretName').value.trim()] = $('secretValue').value;
