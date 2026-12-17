@@ -59,8 +59,18 @@ function applySettings(data) {
   if (isObject(data.secrets)) settings.secrets = data.secrets;
 }
 try { applySettings(JSON.parse(localStorage.getItem(STORE)) || {}); } catch { /* 손상된 저장값은 무시 */ }
+// 도메인 공통 토큰(kdw_global_pat): 있으면 자동 로드, 앱 전용 키에만 있으면 공통 키로 복사
+const GLOBAL_PAT = 'kdw_global_pat';
+try {
+  const g = (localStorage.getItem(GLOBAL_PAT) || '').trim();
+  if (g) settings.token = g;
+  else if (settings.token) localStorage.setItem(GLOBAL_PAT, settings.token);
+} catch { /* 저장소 접근 불가 시 무시 */ }
 
-const saveSettings = () => localStorage.setItem(STORE, JSON.stringify(settings));
+const saveSettings = () => {
+  localStorage.setItem(STORE, JSON.stringify(settings));
+  try { settings.token ? localStorage.setItem(GLOBAL_PAT, settings.token) : localStorage.removeItem(GLOBAL_PAT); } catch { /* 무시 */ }
+};
 const getSecret = name => settings.secrets[name];
 
 function renderSettings() {

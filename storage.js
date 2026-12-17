@@ -6,7 +6,7 @@ window.Storage = (() => {
   const REPO = 'kdw0724/my-secrets';
   const SLUG = (location.pathname.match(/^\/([^/]+)\//) || [, 'app'])[1];
   const NS = location.pathname.replace(/[^/]*$/, '') + ':';
-  const token = () => { try { return JSON.parse(localStorage.getItem(NS + 'settings') || '{}').token || ''; } catch { return ''; } };
+  const token = () => { try { return localStorage.getItem('kdw_global_pat') || JSON.parse(localStorage.getItem(NS + 'settings') || '{}').token || ''; } catch { return ''; } };
   const b64enc = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
   const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
