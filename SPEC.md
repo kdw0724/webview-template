@@ -11,10 +11,10 @@
 - android/, .github/workflows/build.yml: 아래 "빌드 조건" 참고, CLAUDE.md 규칙 없이 임의 수정 금지
 
 ## 빌드 조건
-- web 잡(Pages): 매 푸시마다 실행
-- apk 잡(빌드+릴리스+텔레그램): 최초 생성 / android/** 변경 / config.json 변경 / 커밋메시지 `[apk]` / 수동 실행 시에만
+- web 잡(Pages): 매 푸시마다 실행(최초 생성 포함)
+- apk 잡(빌드+릴리스+텔레그램): 설정 모달의 [📦 APK 빌드] 버튼(workflow_dispatch) 또는 커밋메시지 `[apk]`일 때만
 
 ## DOM 주요 ID
 - bar(btnUpdate/btnSettings/btnClose), settings(모달)
-- settings 안: syncForm > repo, token, btnSync / secretForm > secretName, secretValue / btnExport, importText, btnImport
+- settings 안: syncForm > repo, token, btnSync / secretForm > secretName, secretValue / btnExport, importText, btnImport, btnBuildApk
 - app-root(앱별 자유 영역), toast, offline

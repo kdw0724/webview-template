@@ -23,12 +23,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
+          # 설정창의 [📦 APK 빌드] 버튼(workflow_dispatch) 또는 커밋 메시지 [apk]일 때만 APK를 빌드한다
           apk=false
-          # 최초 생성(이전 커밋을 찾을 수 없음) 또는 수동 실행이면 항상 APK를 빌드한다
           if [ "$EVENT" = workflow_dispatch ]; then apk=true
-          elif ! git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then apk=true
-          else
-            git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qE '^(android/|config\.json$)' && apk=true
+          elif git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
             git log --format=%B "$BEFORE..$GITHUB_SHA" | grep -qF '[apk]' && apk=true
           fi
           echo "apk=$apk" >> "$GITHUB_OUTPUT"

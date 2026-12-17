@@ -152,6 +152,22 @@ $('btnImport').onclick = async () => {
     toast('설정을 복구했습니다');
   } catch { toast('올바른 백업 JSON을 붙여넣으세요'); }
 };
+$('btnBuildApk').onclick = async () => {
+  if (!confirm('APK 빌드를 시작할까요? 완료 시 텔레그램으로 전송됩니다')) return;
+  if (!settings.token) { toast('토큰을 입력하세요'); return; }
+  const repo = (location.pathname.match(/^\/([^/]+)\//) || [, 'app'])[1];
+  $('btnBuildApk').disabled = true;
+  try {
+    const res = await fetch(`https://api.github.com/repos/kdw0724/${repo}/actions/workflows/build.yml/dispatches`, {
+      method: 'POST',
+      headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + settings.token },
+      body: JSON.stringify({ ref: 'main' })
+    });
+    if (!res.ok) throw new Error(res.status === 404 ? '워크플로를 찾을 수 없습니다' : `GitHub 오류 ${res.status}`);
+    toast('APK 빌드 시작됨');
+  } catch (err) { toast(err.message || 'APK 빌드를 시작할 수 없습니다'); }
+  finally { $('btnBuildApk').disabled = false; }
+};
 
 /* ---------- 화면 이동·뒤로가기 ---------- */
 function renderRoute() {
