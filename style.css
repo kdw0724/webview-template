@@ -72,10 +72,11 @@ select:focus, textarea:focus, input:not([type="checkbox"], [type="radio"], [type
 }
 
 /* ---------- 카드 ---------- */
-.card, #app section, #app article, .sheet section {
+.card, #app-root section, #app-root article, .sheet section {
   display: grid; gap: var(--gap); padding: var(--pad);
   background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
 }
+.sheet form { display: grid; gap: var(--gap); }
 
 /* ---------- 우측 상단 컨트롤 바 ---------- */
 #bar { position: fixed; z-index: 10; top: calc(var(--top) + 6px); right: calc(var(--right) + 10px); display: flex; gap: 6px; }
@@ -84,11 +85,8 @@ select:focus, textarea:focus, input:not([type="checkbox"], [type="radio"], [type
   background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   font-size: 13px; line-height: 1; white-space: nowrap;
 }
-#bar #btnWake { filter: grayscale(1); }
-#bar #btnWake[aria-pressed="true"] { filter: none; background: var(--coral); }
-
 /* ---------- 레이아웃 ---------- */
-#app {
+#app-root {
   display: grid; gap: 16px; max-width: 1080px; margin: 0 auto;
   padding: calc(var(--top) + var(--bar) + 16px) calc(var(--right) + 20px) calc(var(--bottom) + 24px) calc(var(--left) + 20px);
 }
@@ -134,7 +132,7 @@ select:focus, textarea:focus, input:not([type="checkbox"], [type="radio"], [type
 
 /* ---------- PC·태블릿 ---------- */
 @media (min-width: 768px) {
-  #app { gap: 20px; padding-left: calc(var(--left) + 32px); padding-right: calc(var(--right) + 32px); }
+  #app-root { gap: 20px; padding-left: calc(var(--left) + 32px); padding-right: calc(var(--right) + 32px); }
   #settings { align-items: center; justify-content: center; }
   .sheet { max-width: 520px; max-height: 85%; padding: 0 20px 24px; border-radius: var(--radius); }
 }

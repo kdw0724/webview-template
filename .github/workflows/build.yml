@@ -2,7 +2,6 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,11 +10,69 @@ permissions:
 concurrency:
   group: build
 jobs:
-  build:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      apk: ${{ steps.c.outputs.apk }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: c
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          apk=false
+          # 최초 생성(이전 커밋을 찾을 수 없음) 또는 수동 실행이면 항상 APK를 빌드한다
+          if [ "$EVENT" = workflow_dispatch ]; then apk=true
+          elif ! git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then apk=true
+          else
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qE '^(android/|config\.json$)' && apk=true
+            git log --format=%B "$BEFORE..$GITHUB_SHA" | grep -qF '[apk]' && apk=true
+          fi
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
+  web:
+    needs: changes
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+      page_url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.9
+      - name: 웹 파일 수집
+        run: gradle -p android webAssets --no-daemon
+      - name: Pages 활성화 확인
+        id: pages
+        run: |
+          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> /dev/null || true)
+          if [ "$type" = workflow ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::Settings → Pages → Source를 GitHub Actions로 설정하면 웹이 배포됩니다"; fi
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: android/build/site
+      - id: deploy
+        if: steps.pages.outputs.enabled == 'true'
+        uses: actions/deploy-pages@v4
+
+  apk:
+    needs: [changes, web]
+    if: ${{ !cancelled() && needs.changes.outputs.apk == 'true' }}
+    runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -42,20 +99,6 @@ jobs:
           gh release view apk > /dev/null 2>&1 || gh release create apk --title APK --notes ""
           gh release upload apk app.apk --clobber
 
-      - name: Pages 활성화 확인
-        id: pages
-        run: |
-          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> /dev/null || true)
-          if [ "$type" = workflow ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else echo "::warning::Settings → Pages → Source를 GitHub Actions로 설정하면 웹이 배포됩니다"; fi
-      - if: steps.pages.outputs.enabled == 'true'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: android/build/site
-      - id: deploy
-        if: steps.pages.outputs.enabled == 'true'
-        uses: actions/deploy-pages@v4
-
       - name: 텔레그램 전송
         if: ${{ !cancelled() }}
         env:
@@ -65,8 +108,8 @@ jobs:
           APK: ${{ steps.apk.outcome }}
           VERSION: ${{ steps.apk.outputs.version }}
           SIZE: ${{ steps.apk.outputs.size }}
-          PAGES: ${{ steps.pages.outputs.enabled }}
-          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          PAGES: ${{ needs.web.outputs.enabled }}
+          PAGE_URL: ${{ needs.web.outputs.page_url }}
           COMMIT: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$TOKEN" ] || [ -z "$CHAT_ID" ]; then

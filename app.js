@@ -52,11 +52,10 @@ async function notify(title, body) {
 }
 
 /* ---------- 설정·암호키 ---------- */
-const settings = { repo: '', token: '', wake: false, secrets: {} };
+const settings = { repo: '', token: '', secrets: {} };
 
 function applySettings(data) {
   for (const k of ['repo', 'token']) if (typeof data[k] === 'string') settings[k] = data[k];
-  if (typeof data.wake === 'boolean') settings.wake = data.wake;
   if (isObject(data.secrets)) settings.secrets = data.secrets;
 }
 try { applySettings(JSON.parse(localStorage.getItem(STORE)) || {}); } catch { /* 손상된 저장값은 무시 */ }
@@ -122,8 +121,9 @@ async function syncSecrets() {
 
 $('repo').oninput = e => { settings.repo = e.target.value.trim(); saveSettings(); };
 $('token').oninput = e => { settings.token = e.target.value.trim(); saveSettings(); };
-$('btnSync').onclick = async e => {
-  e.target.disabled = true;
+$('syncForm').onsubmit = async e => {
+  e.preventDefault();
+  $('btnSync').disabled = true;
   try { toast(`${await syncSecrets()}개 항목을 동기화했습니다`); }
   catch (err) { toast(err.message); }
   finally { $('btnSync').disabled = false; }
@@ -143,12 +143,11 @@ $('btnImport').onclick = async () => {
   try {
     const text = $('importText').value.trim() || await readClipboard();
     const data = JSON.parse(text);
-    if (!isObject(data) || !['repo', 'token', 'wake', 'secrets'].some(k => k in data)) throw 0;
+    if (!isObject(data) || !['repo', 'token', 'secrets'].some(k => k in data)) throw 0;
     applySettings(data);
     saveSettings();
     $('importText').value = '';
     renderSettings();
-    setWake(settings.wake).catch(() => {});
     window.dispatchEvent(new Event('secretschange'));
     toast('설정을 복구했습니다');
   } catch { toast('올바른 백업 JSON을 붙여넣으세요'); }
@@ -192,34 +191,6 @@ async function checkUpdate(manual) {
 $('btnUpdate').textContent = `v${VERSION} 🔄`;
 $('btnUpdate').onclick = () => checkUpdate(true);
 
-/* ---------- 화면 꺼짐 방지 ---------- */
-let wakeLock;
-async function setWake(on) {
-  settings.wake = on;
-  saveSettings();
-  $('btnWake').setAttribute('aria-pressed', on);
-  if (native) return native.setKeepScreenOn(on);
-  if (!on) { wakeLock?.release(); wakeLock = null; return; }
-  if (!navigator.wakeLock) throw new Error('이 브라우저는 화면 꺼짐 방지를 지원하지 않습니다');
-  if (document.visibilityState === 'visible') {
-    const lock = await navigator.wakeLock.request('screen');
-    if (settings.wake && (!wakeLock || wakeLock.released)) wakeLock = lock; else lock.release();
-  }
-}
-$('btnWake').onclick = async () => {
-  const on = !settings.wake;
-  try { await setWake(on); toast(on ? '화면 꺼짐 방지 켜짐' : '화면 꺼짐 방지 꺼짐'); }
-  catch (err) {
-    settings.wake = false;
-    saveSettings();
-    $('btnWake').setAttribute('aria-pressed', false);
-    toast(err.name === 'Error' ? err.message : '화면 꺼짐 방지를 켤 수 없습니다');
-  }
-};
-document.addEventListener('visibilitychange', () => {
-  if (settings.wake && document.visibilityState === 'visible') setWake(true).catch(() => {});
-});
-
 /* ---------- 종료 ---------- */
 $('btnClose').onclick = () => {
   if (native) return native.closeApp();
@@ -243,10 +214,10 @@ document.addEventListener('dragstart', e => e.preventDefault());
 /* ---------- 시작 ---------- */
 fetch('config.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => ({})).then(config => {
   const name = config.appName || decodeURIComponent(location.pathname.split('/').filter(p => p && !p.includes('.')).pop() || 'App');
-  document.title = $('title').textContent = name;
+  document.title = name;
 });
 renderRoute();
 renderOffline();
-setWake(settings.wake).catch(() => {});
 checkUpdate(false);
+if (!settings.repo) { settings.repo = 'https://github.com/kdw0724/my-secrets'; saveSettings(); }
 if (settings.repo && settings.token) syncSecrets().catch(() => {});

@@ -5,7 +5,12 @@
 4. 기존 우측 상단 컨트롤 바, 설정 모달, 뒤로가기 제어, 만능 권한 코드는 명시적 요청 없이는 절대 건드리지 말 것.
 5. 기능이나 디자인 수정 커밋 시 version.json의 버전 숫자를 자동으로 +0.1 올려서 함께 커밋할 것.
 6. 앞으로 모든 UI는 style.css의 Charm 테마(따뜻한 배경, 실선 없는 부드러운 카드 그림자, 20px 둥근 모서리)를 따를 것.
-7. 웹 화면(HTML/JS/CSS)만 수정할 때는 version.json을 올려 `main`에 푸시한 뒤, APK 빌드·배포·텔레그램 전송 완료를 기다리거나 확인하지 말고 즉시 작업을 종료할 것.
+7. `.github/workflows/build.yml`은 변경 파일에 따라 자동으로 나뉜다(아래 "빌드 조건" 참고). 웹 화면(HTML/JS/CSS/version.json)만 수정할 때는 커밋·푸시만 하면 되고, APK 빌드·텔레그램 전송은 애초에 실행되지 않으므로 완료를 기다리거나 확인할 필요가 없다.
+
+# 빌드 조건 (.github/workflows/build.yml)
+- `web` 잡(Pages 배포)은 모든 푸시에서 항상 실행된다.
+- `apk` 잡(APK 빌드·릴리스·텔레그램 전송)은 다음 중 하나일 때만 실행된다: 저장소 최초 생성 커밋, `android/**` 또는 `config.json` 변경, 커밋 메시지에 `[apk]` 포함, 또는 수동 실행(workflow_dispatch).
+- APK가 필요한 수정인데 `android/`나 `config.json`을 건드리지 않는다면 커밋 메시지에 `[apk]`를 넣을 것.
 
 # 새 앱 복제 규칙 (이 템플릿으로 새 저장소를 만들 때마다 적용)
 1. 새 저장소에 원본과 동일한 `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` 시크릿을 등록할 것. 원본 저장소에서 읽으려 하지 말고(GitHub 시크릿은 다시 읽을 수 없음), 로컬 Windows 사용자 환경변수의 같은 이름 값을 아래 명령으로 등록할 것. 이 저장소는 공개이므로 실제 값은 이 파일·커밋·로그에 절대 적지 말 것.
@@ -16,5 +21,6 @@
 3. 새 프로젝트 목적에 맞게 교체할 것:
    - 앱 이름·패키지명·웹뷰 주소: `config.json`의 `appName`, `appId`, `url` (`url`은 비움 = GitHub Pages, `https://...` = 외부 서버, `file:///android_asset/index.html` = APK 내장)
    - 아이콘: `android/src/main/res/drawable/ic_fg.xml`, `ic_bg.xml`
-   - 웹 에셋: `index.html`, `style.css`, `app.js` (저장소 최상단에 추가한 파일은 자동 포함)
-4. 푸시 후 GitHub Actions의 Build가 성공하고 텔레그램으로 APK와 Pages 링크가 전송되었는지 최종 확인할 것. 시크릿 설정 전에 실행된 빌드는 전송을 건너뛰므로 Build를 다시 실행할 것.
+   - 웹 에셋: `index.html`(`<main id="app-root">` 안에 내용 구성), `style.css`, `app.js` (저장소 최상단에 추가한 파일은 자동 포함)
+   - 설정 모달의 "비공개 저장소 동기화"는 기본값이 `kdw0724/my-secrets`이며, 토큰 입력 시 `secrets.json`을 자동 동기화한다. 그 외 자유 형식 데이터는 `storage.js`(`window.Storage.read/write/sync`)로 같은 저장소의 `data/<저장소명>/` 경로에 저장한다.
+4. 저장소 최초 생성 커밋은 위 "빌드 조건"에 따라 자동으로 APK까지 빌드된다. 푸시 후 GitHub Actions의 Build가 성공하고 텔레그램으로 APK와 Pages 링크가 전송되었는지 최종 확인할 것. 시크릿 설정 전에 실행된 빌드는 전송을 건너뛰므로 Build를 다시 실행할 것.

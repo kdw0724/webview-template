@@ -12,16 +12,13 @@
 <body>
 <nav id="bar" aria-label="앱 제어">
   <button id="btnUpdate" title="업데이트 확인" aria-label="업데이트 확인">v1.0 🔄</button>
-  <button id="btnWake" title="화면 꺼짐 방지" aria-label="화면 꺼짐 방지" aria-pressed="false">☀️</button>
   <button id="btnSettings" title="설정" aria-label="설정">⚙️</button>
   <button id="btnClose" title="종료" aria-label="종료">✕</button>
 </nav>
 
 <div id="offline" role="status" hidden>인터넷 연결이 끊겼습니다 <button id="btnRetry">재시도</button></div>
 
-<main id="app">
-  <h1 id="title">App</h1>
-</main>
+<main id="app-root"></main>
 
 <div id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
   <div class="sheet">
@@ -29,9 +26,11 @@
 
     <section>
       <h3>비공개 저장소 동기화</h3>
-      <label>저장소 주소<input id="repo" type="url" placeholder="https://github.com/owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label>Personal Access Token<input id="token" type="password" autocomplete="off"></label>
-      <button id="btnSync" class="primary">secrets.json 동기화</button>
+      <form id="syncForm">
+        <label>저장소 주소<input id="repo" type="url" placeholder="https://github.com/owner/repo" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+        <label>Personal Access Token<input id="token" type="password" autocomplete="current-password"></label>
+        <button id="btnSync" class="primary">secrets.json 동기화</button>
+      </form>
     </section>
 
     <section>
@@ -55,6 +54,7 @@
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="storage.js?v=1.0"></script>
 <script src="app.js?v=1.0"></script>
 </body>
 </html>
