@@ -66,6 +66,18 @@ jobs:
       - id: deploy
         if: steps.pages.outputs.enabled == 'true'
         uses: actions/deploy-pages@v4
+      - name: 텔레그램 웹 배포 알림
+        if: steps.deploy.outcome == 'success'
+        continue-on-error: true
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then echo "::warning::텔레그램 시크릿이 없어 알림을 건너뜁니다"; exit 0; fi
+          v=$(jq -er .version version.json)
+          text=$(printf '🌐 [%s] 웹 배포 완료 (v%s)\nhttps://kdw0724.github.io/%s/' "$REPO_NAME" "$v" "$REPO_NAME")
+          curl -fsS --data-urlencode "chat_id=$TG_CHAT" --data-urlencode "text=$text" "https://api.telegram.org/bot$TG_TOKEN/sendMessage" > /dev/null
 
   apk:
     needs: [changes, web]
