@@ -16,5 +16,5 @@
 
 ## DOM 주요 ID
 - bar(btnUpdate/btnSettings/btnClose), settings(모달)
-- settings 안: syncForm > repo, token, btnSync / secretForm > secretName, secretValue / btnExport, importText, btnImport, btnBuildApk
+- settings 안: syncForm > repo, token, btnSync, btnBuildApk, btnDownloadApk, apkBuildStatus / secretForm > secretName, secretValue / btnExport, importText, btnImport
 - app-root(앱별 자유 영역), toast, offline

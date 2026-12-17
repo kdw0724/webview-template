@@ -152,10 +152,14 @@ $('btnImport').onclick = async () => {
     toast('설정을 복구했습니다');
   } catch { toast('올바른 백업 JSON을 붙여넣으세요'); }
 };
+
+function currentRepo() {
+  return (location.pathname.match(/^\/([^/]+)\//) || [, 'app'])[1];
+}
+let apkPoll;
 $('btnBuildApk').onclick = async () => {
-  if (!confirm('APK 빌드를 시작할까요? 완료 시 텔레그램으로 전송됩니다')) return;
   if (!settings.token) { toast('토큰을 입력하세요'); return; }
-  const repo = (location.pathname.match(/^\/([^/]+)\//) || [, 'app'])[1];
+  const repo = currentRepo();
   $('btnBuildApk').disabled = true;
   try {
     const res = await fetch(`https://api.github.com/repos/kdw0724/${repo}/actions/workflows/build.yml/dispatches`, {
@@ -164,9 +168,45 @@ $('btnBuildApk').onclick = async () => {
       body: JSON.stringify({ ref: 'main' })
     });
     if (!res.ok) throw new Error(res.status === 404 ? '워크플로를 찾을 수 없습니다' : `GitHub 오류 ${res.status}`);
-    toast('APK 빌드 시작됨');
-  } catch (err) { toast(err.message || 'APK 빌드를 시작할 수 없습니다'); }
-  finally { $('btnBuildApk').disabled = false; }
+    $('apkBuildStatus').textContent = '⏳ 빌드 진행 중...';
+    clearInterval(apkPoll);
+    apkPoll = setInterval(async () => {
+      try {
+        const r = await fetch(`https://api.github.com/repos/kdw0724/${repo}/actions/runs?per_page=1`, {
+          cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + settings.token }
+        });
+        const run = (await r.json()).workflow_runs?.[0];
+        if (!run || run.status !== 'completed') return;
+        clearInterval(apkPoll);
+        $('apkBuildStatus').textContent = run.conclusion === 'success' ? '✅ 빌드 완료' : '❌ 빌드 실패';
+      } catch { /* 다음 주기에 재시도 */ }
+    }, 15000);
+  } catch (err) {
+    toast(err.message || 'APK 빌드를 시작할 수 없습니다');
+  } finally {
+    $('btnBuildApk').disabled = false;
+  }
+};
+$('btnDownloadApk').onclick = async () => {
+  $('btnDownloadApk').disabled = true;
+  try {
+    const res = await fetch(`https://api.github.com/repos/kdw0724/${currentRepo()}/releases/latest`, {
+      cache: 'no-store', headers: { Accept: 'application/vnd.github+json' }
+    });
+    if (!res.ok) throw 0;
+    const asset = (await res.json()).assets?.find(a => a.name.endsWith('.apk'));
+    if (!asset) throw 0;
+    const a = document.createElement('a');
+    a.href = asset.browser_download_url;
+    a.download = asset.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch {
+    toast('빌드된 APK가 없습니다. 먼저 빌드를 눌러주세요');
+  } finally {
+    $('btnDownloadApk').disabled = false;
+  }
 };
 
 /* ---------- 화면 이동·뒤로가기 ---------- */
